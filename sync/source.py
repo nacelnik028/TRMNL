@@ -1,6 +1,7 @@
-import json 
-import requests 
-
+import json
+import re
+from datetime import date
+import requests
 
 def get_schedule(url):
     # Download the schedule from the given URL and return it as a JSON object
@@ -46,12 +47,65 @@ def get_my_lessons(day, groups):
                 lessons.append(atom)
     return lessons
 
+def get_hour_numbers(data):
+    # Map start time in minutes to lesson number
+    numbers = {}
+
+    for hour in data["Hours"]:
+        # 8:00 -> 8 * 60 + 0 = 480 
+        hours, minutes = hour["BeginTime"].split(":")
+        begin = int(hours) * 60 + int(minutes)
+        numbers[begin] = hour["Caption"]
+
+    return numbers
+
+def simplify(atom, numbers):
+    room = atom["Room"]
+
+    # Practice room depends on the group, so leave it empty 
+    if atom["GroupsNames"].startswith("D"):
+        room = ""
+
+    return {
+        "hour": numbers[atom["BeginTimeValue"]],
+        "subject": atom["SubjectAbbrev"],
+        "room": room,
+        "changed": atom["HasChanged"],
+        "cancelled": False,
+    }
+
+def get_day_lessons(day, regular_day, groups, numbers):
+    # Day off has no lessons at all
+    if day["DayOff"]:
+        return []
+
+    lessons = [simplify(atom, numbers) for atom in get_my_lessons(day, groups)]
+    taken_hours = [lesson["hour"] for lesson in lessons]
+
+    # Regular lesson with nothing in its place this week is cancelled
+    for atom in get_my_lessons(regular_day, groups):
+        lesson = simplify(atom, numbers)
+        if lesson["hour"] not in taken_hours:
+            lesson["cancelled"] = True
+            lessons.append(lesson)
+
+    # Sort by lesson number
+    lessons.sort(key=lambda lesson: int(lesson["hour"]))
+    return lessons
+
+
+
+
 # Runs only when this file is executed directly 
 if __name__ == "__main__":
-    data = get_schedule("https://bakalari.spssol.cz/bakaweb/Timetable/Public/Permanent/Class/39")
+    base_url = "https://bakalari.spssol.cz/bakaweb/Timetable/Public"
+    data = get_schedule(f"{base_url}/Actual/Class/39")
+    regular = get_schedule(f"{base_url}/Permanent/Class/39")
     
     groups = ["1"]
-    for day in data["Days"]:
-        lessons = get_my_lessons(day, groups)
-        print(day["DayAbbrev"], [a["SubjectAbbrev"] for a in lessons])
+    numbers = get_hour_numbers(data)
 
+    for day, regular_day in zip(data["Days"], regular["Days"]):
+        print(day["DayAbbrev"], day["Date"], day["DayOffName"])
+        for lesson in get_day_lessons(day, regular_day, groups, numbers):
+            print(" ", lesson)
