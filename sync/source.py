@@ -1,6 +1,6 @@
 import json
 import re
-from datetime import date
+from datetime import date, timedelta
 import requests
 
 def get_schedule(url):
@@ -83,7 +83,11 @@ def get_day_lessons(day, regular_day, groups, numbers):
     taken_hours = [lesson["hour"] for lesson in lessons]
 
     # Regular lesson with nothing in its place this week is cancelled
+    cycle = get_cycle()
     for atom in get_my_lessons(regular_day, groups):
+        # Skip lessons that belong to the other week (odd/even)
+        if atom["CycleAbbreviations"] and cycle not in atom["CycleAbbreviations"]:
+            continue
         lesson = simplify(atom, numbers)
         if lesson["hour"] not in taken_hours:
             lesson["cancelled"] = True
@@ -99,6 +103,17 @@ def get_term():
         return "Next"
 
     return "Actual"
+
+def get_cycle():
+    day = date.today()
+
+    # On weekends we show the next week
+    if day.weekday() >= 5:
+        day += timedelta(days=2)
+
+    # Odd week is "L" (lichy), even week is "S" (sudy)
+    week = day.isocalendar().week
+    return "L" if week % 2 == 1 else "S"
 
 def get_grade(start_year):
     # School year starts in September
