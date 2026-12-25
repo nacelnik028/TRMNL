@@ -25,6 +25,6 @@ def get_schedule(url):
 if __name__ == "__main__":
     data = get_schedule("https://bakalari.spssol.cz/bakaweb/Timetable/Public/Permanent/Class/39")
     print(data.keys())
-    print([d["DayAbbrev"] for d in data["days"]])
+    print([d["DayAbbrev"] for d in data["Days"]])
 
 
