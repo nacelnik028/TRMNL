@@ -1,0 +1,15 @@
+# Settings of the TRMNL private plugin, uploaded together with full.liquid
+# Docs: https://help.trmnl.com/en/articles/10542599-importing-and-exporting-private-plugins
+---
+name: Rozvrh
+
+# Data is sent by sync/main.py, TRMNL does not download anything itself
+strategy: webhook
+
+# In minutes, same as the schedule in .github/workflows/schedule.yml
+refresh_interval: 30
+
+# The quotes are needed, plain yes/no would be read as true/false
+# The timetable fills the whole screen, so turn the padding off
+no_screen_padding: 'yes'
+dark_mode: 'no'
