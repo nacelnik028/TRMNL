@@ -1,11 +1,18 @@
+{% comment %} Data comes from get_week() in sync/source.py: hours (number, time) and days (name, date, day_off, today, lessons, events) {% endcomment %}
+
 <style>
+  /* Table fills the whole screen, fixed layout keeps all columns the same width */
   .timetable { width: 100%; height: 100%; border-collapse: collapse; table-layout: fixed; font-family: sans-serif; color: black; background: white; }
   .timetable th, .timetable td { border: 1px solid black; text-align: center; vertical-align: middle; padding: 2px; }
   .timetable thead tr { height: 44px; }
+
+  /* Text sizes */
   .timetable .time { font-size: 13px; font-weight: normal; }
   .timetable .subject { font-size: 22px; font-weight: bold; }
   .timetable .event { font-size: 22px; font-weight: bold; }
   .timetable .room { font-size: 15px; }
+
+  /* Display is black and white, so states use inverted colors, a thick border and a line */
   .timetable .today { background: black; color: white; }
   .timetable .changed { border: 4px solid black; }
   .timetable .cancelled { text-decoration: line-through; }
@@ -16,20 +23,26 @@
 {% assign last = 8 %}
 {% for day in days %}
   {% for lesson in day.lessons %}
+    {% comment %} lesson.hour is text, plus: 0 turns it into a number {% endcomment %}
     {% assign number = lesson.hour | plus: 0 %}
     {% if number < first %}{% assign first = number %}{% endif %}
     {% if number > last %}{% assign last = number %}{% endif %}
   {% endfor %}
 {% endfor %}
+
+{% comment %} Number of lesson columns, a day off is one cell across all of them {% endcomment %}
 {% assign columns = last | minus: first | plus: 1 %}
 
 <table class="timetable">
+  {% comment %} Header: lesson numbers and their times {% endcomment %}
   <thead>
     <tr>
+      {% comment %} Empty corner above the day names {% endcomment %}
       <th></th>
       {% for number in (first..last) %}
         <th>
           <div>{{ number }}</div>
+          {% comment %} Find the time that belongs to this lesson number {% endcomment %}
           {% for hour in hours %}
             {% if hour.number == number %}<div class="time">{{ hour.time }}</div>{% endif %}
           {% endfor %}
@@ -37,17 +50,22 @@
       {% endfor %}
     </tr>
   </thead>
+  {% comment %} Body: one row for each day {% endcomment %}
   <tbody>
     {% for day in days %}
       <tr>
+        {% comment %} Day name and date, today is highlighted {% endcomment %}
         <th class="{% if day.today %}today{% endif %}">
           <div class="subject">{{ day.name }}</div>
           <div class="room">{{ day.date }}</div>
         </th>
+        {% comment %} Holiday: show only its name across the whole row {% endcomment %}
         {% if day.day_off != "" %}
           <td colspan="{{ columns }}" class="subject">{{ day.day_off }}</td>
         {% else %}
           {% for number in (first..last) %}
+            {% comment %} School event can take more lessons, so its cell is drawn only once {% endcomment %}
+            {% comment %} none = no event, start = first lesson of the event, inside = already covered by colspan {% endcomment %}
             {% assign event_state = "none" %}
             {% for event in day.events %}
               {% assign event_end = event.first | plus: event.span %}
@@ -59,16 +77,20 @@
               {% endif %}
             {% endfor %}
 
+            {% comment %} No event here, draw a normal cell {% endcomment %}
             {% if event_state == "none" %}
+            {% comment %} Thick border when any lesson in this cell has changed {% endcomment %}
             {% assign cell_class = "" %}
             {% for lesson in day.lessons %}
               {% assign hour = lesson.hour | plus: 0 %}
               {% if hour == number and lesson.changed %}{% assign cell_class = "changed" %}{% endif %}
             {% endfor %}
+            {% comment %} Write all lessons of this hour, the cell stays empty when there are none {% endcomment %}
             <td class="{{ cell_class }}">
               {% for lesson in day.lessons %}
                 {% assign hour = lesson.hour | plus: 0 %}
                 {% if hour == number %}
+                  {% comment %} Cancelled lesson is crossed out {% endcomment %}
                   <div class="{% if lesson.cancelled %}cancelled{% endif %}">
                     <div class="subject">{{ lesson.subject }}</div>
                     <div class="room">{{ lesson.room }}</div>
