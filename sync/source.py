@@ -93,8 +93,21 @@ def get_day_lessons(day, regular_day, groups, numbers):
     lessons.sort(key=lambda lesson: int(lesson["hour"]))
     return lessons
 
+def get_week(base_url, class_id, groups):
+    data = get_schedule(f"{base_url}/Actual/Class/{class_id}")
+    regular = get_schedule(f"{base_url}/Permanent/Class/{class_id}")
+    numbers = get_hour_numbers(data)
 
-
+    days = []
+    for day, regular_day in zip(data["Days"], regular["Days"]):
+        days.append({
+            "name": day["DayAbbrev"],
+            "date": day["Date"],
+            "day_off": day["DayOffName"],
+            "lessons": get_day_lessons(day, regular_day, groups, numbers), 
+        })
+        
+    return days
 
 # Runs only when this file is executed directly 
 if __name__ == "__main__":
