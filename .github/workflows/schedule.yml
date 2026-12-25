@@ -1,0 +1,35 @@
+name: Update timetable
+
+on:
+  schedule:
+    # Every 30 minutes, at :07 and :37
+    - cron: "7,37 * * * *"
+  # Adds a button to run it manually
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      # GitHub runs in UTC, we need Czech time for weekends
+      TZ: Europe/Prague
+      ROK_NASTUPU: "2025"
+      TRIDA: "{rocnik}.D"
+      SKUPINA: "1"
+      TRMNL_WEBHOOK: ${{ secrets.TRMNL_WEBHOOK }}
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - run: python sync/main.py
