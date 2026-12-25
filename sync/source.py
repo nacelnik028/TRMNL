@@ -21,10 +21,37 @@ def get_schedule(url):
 
     return data
 
+def is_mine(atom, groups):
+    # Empty groups name means the whole class
+    group = atom["GroupsNames"]
+    return group == "" or group in groups
+
+def get_my_lessons(day, groups):
+    lessons = []
+
+    # Hours in None on days off, so use an empty list instead
+    for hour in day["Hours"] or []:
+        has_practice = False 
+
+        for atom in hour["Atoms"]:
+            # Removed lesssons have None Instead of a group name 
+            group = atom["GroupsNames"] or ""
+
+            # Practice has groups D1, D2, D3, keep only one of them
+            if group.startswith("D"):
+                if not has_practice:
+                    lessons.append(atom)
+                    has_practice = True
+            elif is_mine(atom, groups):
+                lessons.append(atom)
+    return lessons
+
 # Runs only when this file is executed directly 
 if __name__ == "__main__":
     data = get_schedule("https://bakalari.spssol.cz/bakaweb/Timetable/Public/Permanent/Class/39")
-    print(data.keys())
-    print([d["DayAbbrev"] for d in data["Days"]])
-
+    
+    groups = ["1"]
+    for day in data["Days"]:
+        lessons = get_my_lessons(day, groups)
+        print(day["DayAbbrev"], [a["SubjectAbbrev"] for a in lessons])
 
