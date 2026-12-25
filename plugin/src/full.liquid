@@ -1,0 +1,85 @@
+<style>
+  .timetable { width: 100%; height: 100%; border-collapse: collapse; table-layout: fixed; font-family: sans-serif; color: black; background: white; }
+  .timetable th, .timetable td { border: 1px solid black; text-align: center; vertical-align: middle; padding: 2px; }
+  .timetable thead tr { height: 44px; }
+  .timetable .time { font-size: 13px; font-weight: normal; }
+  .timetable .subject { font-size: 22px; font-weight: bold; }
+  .timetable .event { font-size: 22px; font-weight: bold; }
+  .timetable .room { font-size: 15px; }
+  .timetable .today { background: black; color: white; }
+  .timetable .changed { border: 4px solid black; }
+  .timetable .cancelled { text-decoration: line-through; }
+</style>
+
+{% comment %} Show lessons 1-8, add more columns when needed {% endcomment %}
+{% assign first = 1 %}
+{% assign last = 8 %}
+{% for day in days %}
+  {% for lesson in day.lessons %}
+    {% assign number = lesson.hour | plus: 0 %}
+    {% if number < first %}{% assign first = number %}{% endif %}
+    {% if number > last %}{% assign last = number %}{% endif %}
+  {% endfor %}
+{% endfor %}
+{% assign columns = last | minus: first | plus: 1 %}
+
+<table class="timetable">
+  <thead>
+    <tr>
+      <th></th>
+      {% for number in (first..last) %}
+        <th>
+          <div>{{ number }}</div>
+          {% for hour in hours %}
+            {% if hour.number == number %}<div class="time">{{ hour.time }}</div>{% endif %}
+          {% endfor %}
+        </th>
+      {% endfor %}
+    </tr>
+  </thead>
+  <tbody>
+    {% for day in days %}
+      <tr>
+        <th class="{% if day.today %}today{% endif %}">
+          <div class="subject">{{ day.name }}</div>
+          <div class="room">{{ day.date }}</div>
+        </th>
+        {% if day.day_off != "" %}
+          <td colspan="{{ columns }}" class="subject">{{ day.day_off }}</td>
+        {% else %}
+          {% for number in (first..last) %}
+            {% assign event_state = "none" %}
+            {% for event in day.events %}
+              {% assign event_end = event.first | plus: event.span %}
+              {% if number == event.first %}
+                {% assign event_state = "start" %}
+                <td colspan="{{ event.span }}" class="event">{{ event.name }}</td>
+              {% elsif number > event.first and number < event_end %}
+                {% assign event_state = "inside" %}
+              {% endif %}
+            {% endfor %}
+
+            {% if event_state == "none" %}
+            {% assign cell_class = "" %}
+            {% for lesson in day.lessons %}
+              {% assign hour = lesson.hour | plus: 0 %}
+              {% if hour == number and lesson.changed %}{% assign cell_class = "changed" %}{% endif %}
+            {% endfor %}
+            <td class="{{ cell_class }}">
+              {% for lesson in day.lessons %}
+                {% assign hour = lesson.hour | plus: 0 %}
+                {% if hour == number %}
+                  <div class="{% if lesson.cancelled %}cancelled{% endif %}">
+                    <div class="subject">{{ lesson.subject }}</div>
+                    <div class="room">{{ lesson.room }}</div>
+                  </div>
+                {% endif %}
+              {% endfor %}
+            </td>
+            {% endif %}
+          {% endfor %}
+        {% endif %}
+      </tr>
+    {% endfor %}
+  </tbody>
+</table>

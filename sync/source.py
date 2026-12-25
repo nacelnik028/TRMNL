@@ -121,18 +121,67 @@ def get_class_id(base_url, class_name):
 
     return match.group(1)
 
+def get_events(day, lessons, numbers):
+    # Hours where a lesson really takes place
+    taken = [int(lesson["hour"]) for lesson in lessons if not lesson["cancelled"]]
+    events = []
+
+    for absence in day["Absences"]:
+        # Full name of the event is hiddent in the tooltip
+        details = json.loads(absence["TooltipDetails"])
+        name = details.get("removedinfo") or absence["Caption"]
+
+        start = absence["Start"]
+        end = start + absence["Duration"]
+
+        for begin, caption in numbers.items():
+            number = int(caption)
+
+            # Lesson takes 45 minutes, the table shows lessons 1-8
+            during_event = begin < end and begin + 45 > start
+            if not during_event or number in taken or not 1 <= number <= 8:
+                continue
+
+            taken.append(number)
+            last = events[-1] if events else None
+
+            # Join neighbouring hours into one wide cell
+            if last and last["name"] == name and last["first"] + last["span"] == number:
+                last["span"] += 1
+            else:
+                events.append({"name": name, "first": number, "span": 1})
+
+    return events
+
 def get_week(base_url, class_id, groups):
     data = get_schedule(f"{base_url}/{get_term()}/Class/{class_id}")
     regular = get_schedule(f"{base_url}/Permanent/Class/{class_id}")
     numbers = get_hour_numbers(data)
 
+    # Same format as in the data
+    now = date.today()
+    today = f"{now.day}.{now.month}."
+
     days = []
+
     for day, regular_day in zip(data["Days"], regular["Days"]):
+        lessons = get_day_lessons(day, regular_day, groups, numbers)
+
         days.append({
             "name": day["DayAbbrev"],
             "date": day["Date"],
             "day_off": day["DayOffName"],
-            "lessons": get_day_lessons(day, regular_day, groups, numbers), 
+            "today": day["Date"] == today,
+            "lessons": lessons,
+            "events": get_events(day, lessons, numbers)
         })
 
-    return days
+    # Lesson numbers with their times, e.g. "8:00-8:45"
+    hours = []
+    for hour in data["Hours"]:
+        hours.append({
+            "number": int(hour["Caption"]),
+            "time": f"{hour['BeginTime']}-{hour['EndTime']}",
+        })
+
+    return {"hours": hours, "days": days}
