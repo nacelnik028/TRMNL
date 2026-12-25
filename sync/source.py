@@ -93,8 +93,36 @@ def get_day_lessons(day, regular_day, groups, numbers):
     lessons.sort(key=lambda lesson: int(lesson["hour"]))
     return lessons
 
+def get_term():
+    # Monday is 0, Saturday is 6
+    if date.today().weekday() >= 5:
+        return "Next"
+
+    return "Actual"
+
+def get_grade(start_year):
+    # School year starts in September
+    today = date.today()
+    school_year = today.year if today.month >= 9 else today.year - 1
+
+    # Started in 2025, now 2026/27 -> 2026 - 2025 + 1 = 2
+    return school_year - start_year + 1 
+
+def get_class_id(base_url, class_name):
+    response = requests.get(base_url, timeout = 15)
+    response.raise_for_status()
+
+    # Find <option value="39">2.D</option> in the class list
+    pattern = rf'<option[^>]*value="(\w+)"[^>]*>\s*{re.escape(class_name)}\s*</option>'
+    match = re.search(pattern, response.text)
+
+    if match is None:
+        raise ValueError(f"Class {class_name} not found")
+
+    return match.group(1)
+
 def get_week(base_url, class_id, groups):
-    data = get_schedule(f"{base_url}/Actual/Class/{class_id}")
+    data = get_schedule(f"{base_url}/{get_term()}/Class/{class_id}")
     regular = get_schedule(f"{base_url}/Permanent/Class/{class_id}")
     numbers = get_hour_numbers(data)
 
@@ -106,19 +134,5 @@ def get_week(base_url, class_id, groups):
             "day_off": day["DayOffName"],
             "lessons": get_day_lessons(day, regular_day, groups, numbers), 
         })
-        
+
     return days
-
-# Runs only when this file is executed directly 
-if __name__ == "__main__":
-    base_url = "https://bakalari.spssol.cz/bakaweb/Timetable/Public"
-    data = get_schedule(f"{base_url}/Actual/Class/39")
-    regular = get_schedule(f"{base_url}/Permanent/Class/39")
-    
-    groups = ["1"]
-    numbers = get_hour_numbers(data)
-
-    for day, regular_day in zip(data["Days"], regular["Days"]):
-        print(day["DayAbbrev"], day["Date"], day["DayOffName"])
-        for lesson in get_day_lessons(day, regular_day, groups, numbers):
-            print(" ", lesson)
